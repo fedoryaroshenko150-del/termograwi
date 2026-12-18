@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ТГА — ТГ + ДТГ + Гауссово интегрирование (до 10 кривых)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js">
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js">
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.97);
+            border-radius: 20px;
+            padding: 15px 20px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 1400px;
+            max-height: 95vh;
+            overflow-y: auto;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 3px;
+            font-size: 1.3em;
+        }
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 8px;
+            font-size: 0.75em;
+        }
+        .format-selector {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .format-btn {
+            padding: 5px 12px;
+            border: 2px solid #ddd;
+            border-radius: 20px;
+            background: #fff;
+            cursor: pointer;
+            font-size: 0.72em;
+            font-weight: 600;
+            color: #555;
+            transition: 0.2s;
+        }
+        .format-btn.active {
+            background: #6c5ce7;
+            color: #fff;
+            border-color: #6c5ce7;
+        }
+        .tabs-container {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .tab-btn {
+            padding: 6px 14px;
+            border: 2px solid #ddd;
+            border-radius: 8px 8px 0 0;
+            background: #f8f9fa;
+            cursor: pointer;
+            font-size: 0.72em;
+            font-weight: 600;
+            color: #555;
+            transition: 0.2s;
+            border-bottom: none;
+        }
+        .tab-btn.active {
+            background: #6c5ce7;
+            color: #fff;
+            border-color: #6c5ce7;
+        }
+        .tab-btn.add-tab {
+            background: #00b894;
+            color: #fff;
+            border-color: #00b894;
+            border-radius: 8px;
+        }
+        .curve-panel {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            display: none;
+        }
+        .curve-panel.active {
+            display: block;
+        }
+        .curve-color-indicator {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 4px rgba(0, 0, 0, 0.2);
+        }
+        .settings-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 6px;
+            align-items: flex-end;
+        }
+        .setting-group {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 90px;
+        }
+        .setting-group label {
+            font-weight: 600;
+            font-size: 0.65em;
+            color: #555;
+            text-transform: uppercase;
+        }
+        .setting-group input,
+        .setting-group select {
+            padding: 5px 7px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.78em;
+            background: #fff;
+            width: 100px;
+        }
+        .setting-group input:focus,
+        .setting-group select:focus {
+            outline: none;
+            border-color: #6c5ce7;
+            box-shadow: 0 0 0 2px rgba(108, 92, 231, 0.15);
+        }
+        .mode-toggle {
+            display: flex;
+            gap: 3px;
+        }
+        .mode-btn {
+            padding: 5px 9px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            background: #fff;
+            cursor: pointer;
+            font-size: 0.7em;
+            font-weight: 600;
+            color: #555;
+            transition: 0.2s;
+            white-space: nowrap;
+        }
+        .mode-btn.active {
+            background: #00b894;
+            color: #fff;
+            border-color: #00b894;
+        }
+        .auto-detect-btn {
+            padding: 4px 8px;
+            border: 2px solid #6c5ce7;
+            border-radius: 5px;
+            background: #fff;
+            cursor: pointer;
+            font-size: 0.65em;
+            color: #6c5ce7;
+            font-weight: 600;
+        }
+        .input-with-button {
+            display: flex;
+            gap: 3px;
+            align-items: center;
+        }
+        .field-manual {
+            border-color: #fdcb6e !important;
+            background: #fffdf5 !important;
+        }
+        .field-auto {
+            border-color: #00b894 !important;
+            background: #f0fff8 !important;
+        }
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 480px;
+            margin-bottom: 8px;
+            background: #fafafa;
+            border-radius: 10px;
+            padding: 6px;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center;
+            align-items: flex-end;
+            margin-bottom: 6px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 80px;
+        }
+        .control-group label {
+            font-weight: 600;
+            font-size: 0.65em;
+            color: #555;
+            text-transform: uppercase;
+        }
+        button {
+            background: #6c5ce7;
+            color: #fff;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.75em;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            white-space: nowrap;
+        }
+        button:hover {
+            background: #5a4bd1;
+        }
+        button.download {
+            background: #00b894;
+        }
+        button.file-btn {
+            background: #e17055;
+        }
+        button.remove-curve-btn {
+            background: #e74c3c;
+            font-size: 0.68em;
+            padding: 4px 8px;
+        }
+        button.export-png {
+            background: #f39c12;
+        }
+        button.integrate-btn {
+            background: #9b59b6;
+        }
+        button.add-peak-btn {
+            background: #0984e3;
+            font-size: 0.68em;
+            padding: 4px 8px;
+        }
+        .drop-zone {
+            border: 2px dashed #b2bec3;
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+            color: #636e72;
+            margin-bottom: 6px;
+            background: #f8f9fa;
+            cursor: pointer;
+            font-size: 0.75em;
+        }
+        .drop-zone.drag-over {
+            border-color: #00b894;
+            background: #e6fff8;
+        }
+        .data-input-area textarea {
+            width: 100%;
+            height: 55px;
+            padding: 4px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-family: Consolas, monospace;
+            font-size: 0.7em;
+            resize: vertical;
+            margin-bottom: 4px;
+        }
+        .info {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 0.7em;
+            color: #555;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+        .loss-item {
+            background: #fff3e0;
+            padding: 3px 8px;
+            border-radius: 4px;
+            border: 1px solid #ff9800;
+            font-size: 0.95em;
+        }
+        .integration-bar {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 6px 10px;
+            margin-top: 6px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+        }
+        .peak-tag {
+            background: #fdf0ff;
+            border: 1px solid #9b59b6;
+            border-radius: 12px;
+            padding: 3px 8px;
+            font-size: 0.85em;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .peak-tag .remove-peak {
+            cursor: pointer;
+            color: #e74c3c;
+            font-weight: 700;
+        }
+        .integration-result {
+            background: #e8f5e9;
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+        .file-status {
+            font-size: 0.7em;
+            text-align: center;
+            margin-bottom: 4px;
+            padding: 3px;
+            border-radius: 5px;
+            background: #f0edff;
+            color: #6c5ce7;
+            font-weight: 500;
+            display: none;
+        }
+        .file-status.show {
+            display: block;
+        }
+        .file-status.error {
+            background: #ffe0e0;
+            color: #c0392b;
+        }
+        .zoom-hint {
+            font-size: 0.58em;
+            color: #aaa;
+            text-align: center;
+            margin-top: 1px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal.show {
+            display: flex;
+        }
+        .modal-content {
+            background: #fff;
+            border-radius: 15px;
+            padding: 20px;
+            max-width: 90%;
+            max-height: 80%;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ТГА + ДТГ + Гауссово интегрирование</h1>
+        <p class="subtitle">До 10 кривых | Клик по ДТГ — пик | Гауссианы для пиков ДТГ</p>
+
+        <div class="format-selector">
+            <button class="format-btn active" data-format="log">Лог-файл</button>
+            <button class="format-btn" data-format="simple">Простой</button>
+        </div>
+
+        <div class="file-status" id="fileStatus"></div>
+
+        <div class="tabs-container" id="tabsContainer">
+            <!-- Табы создаются динамически -->
+        </div>
+
+        <div id="curvesContainer">
+            <!-- Панели кривых создаются динамически -->
+        </div>
+
+        <div class="settings-row" style="justify-content:center;margin-bottom:6px">
+            <div class="setting-group"><label>Единицы</label><select id="massUnit"><option value="mg">мг</option><option value="g">г</option></select></div>
+            <div class="setting-group"><label>Режим</label><div class="mode-toggle"><button class="mode-btn active" data-mode="all">ТГ+ДТГ</button><button class="mode-btn" data-mode="percent">ТГ%</button><button class="mode-btn" data-mode="dtg">ДТГ</button></div></div>
+            <button id="resetZoomBtn">🔍 Сброс</button>
+            <button class="export-png" id="exportPNGBtn">🖼️ PNG</button>
+            <button class="download" id="downloadBtn">📥 CSV</button>
+        </div>
+
+        <div class="chart-wrapper"><canvas id="tgaChart"></canvas></div>
+        <div class="zoom-hint">Колёсико — зум | Drag — панорама | Двойной клик — сброс | Клик по ДТГ — пик</div>
+
+        <div class="integration-bar" id="integrationBar" style="display:none">
+            <span style="font-weight:700;color:#9b59b6;">Пики (активная кривая):</span>
+            <span id="peakTags"></span>
+            <button class="add-peak-btn" id="addPeakManuallyBtn">✚ Вручную</button>
+            <button class="integrate-btn" id="doIntegrateBtn">📊 Гаусс-фит</button>
+            <button class="remove-curve-btn" id="clearIntegrationBtn" style="font-size:0.65em">✕</button>
+            <span class="integration-result" id="integrationResult"></span>
+        </div>
+
+        <div class="info"><span id="infoText">Загрузите данные для кривой 1</span></div>
+    </div>
+
+    <div class="modal" id="imageModal">
+        <div class="modal-content">
+            <h3>График ТГА</h3>
+            <img id="exportedImage" style="max-width:100%;border:1px solid #ddd;border-radius:8px">
+            <br>
+            <button onclick="document.getElementById('imageModal').classList.remove('show')">Закрыть</button>
+            <button id="downloadImageBtn">💾 Сохранить</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // Цвета для 10 кривых
+            const curveColors = [
+                { tg: '#0984e3', dtg: '#74b9ff' },
+                { tg: '#e74c3c', dtg: '#fab1a0' },
+                { tg: '#00b894', dtg: '#55efc4' },
+                { tg: '#fdcb6e', dtg: '#ffeaa7' },
+                { tg: '#a29bfe', dtg: '#dfe6e9' },
+                { tg: '#e17055', dtg: '#f8c291' },
+                { tg: '#6c5ce7', dtg: '#a29bfe' },
+                { tg: '#2d3436', dtg: '#636e72' },
+                { tg: '#e84393', dtg: '#fd79a8' },
+                { tg: '#00cec9', dtg: '#81ecec' }
+            ];
+
+            const PEAKS_DS = 30;
+            const SUM_DS = 31;
+            const COMP_START = 32;
+
+            let chart, curves = [],
+                activeIdx = 0,
+                displayMode = 'all',
+                currentFormat = 'log',
+                isUpdCode = false;
+            let peaks = [],
+                integrResult = null,
+                exportedImgURL = null;
+
+            function createCurve(i) {
+                return {
+                    index: i,
+                    name: `Кривая ${i+1}`,
+                    rawData: [],
+                    scaledData: [],
+                    dtgData: [],
+                    userInitMass: null,
+                    userFinMass: null,
+                    userDTGMin: -5,
+                    userDTGMax: 1,
+                    userDTGStep: 10,
+                    rawMin: 0,
+                    rawMax: 0,
+                    fileName: '',
+                    loaded: false
+                };
+            }
+
+            function initChart() {
+                const ctx = document.getElementById('tgaChart').getContext('2d');
+                const ds = [];
+
+                // Создаем датасеты для всех 10 кривых
+                for (let i = 0; i < 10; i++) {
+                    const c = curveColors[i];
+                    ds.push({
+                        label: `ТГ${i+1}`,
+                        data: [],
+                        borderColor: c.tg,
+                        backgroundColor: c.tg + '15',
+                        borderWidth: 2.5,
+                        pointRadius: 1.5,
+                        tension: 0.2,
+                        fill: true,
+                        yAxisID: 'y',
+                        order: i * 3 + 1,
+                        hidden: true
+                    });
+                    ds.push({
+                        label: `Масса${i+1}`,
+                        data: [],
+                        borderColor: c.tg,
+                        borderWidth: 1.5,
+                        pointRadius: 0,
+                        borderDash: [5, 3],
+                        tension: 0.2,
+                        fill: false,
+                        yAxisID: 'y1',
+                        order: i * 3 + 2,
+                        hidden: true
+                    });
+                    ds.push({
+                        label: `ДТГ${i+1}`,
+                        data: [],
+                        borderColor: c.dtg,
+                        backgroundColor: c.dtg + '20',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        tension: 0.3,
+                        fill: true,
+                        yAxisID: 'y2',
+                        order: i * 3 + 3,
+                        hidden: true
+                    });
+                }
+
+                // Специальные датасеты
+                ds.push({
+                    label: 'Пики',
+                    data: [],
+                    borderColor: '#ff6b6b',
+                    backgroundColor: '#ff6b6b',
+                    borderWidth: 0,
+                    pointRadius: 7,
+                    pointStyle: 'triangle',
+                    showLine: false,
+                    yAxisID: 'y2',
+                    order: 99,
+                    hidden: true
+                });
+                ds.push({
+                    label: 'Сумма гауссиан',
+                    data: [],
+                    borderColor: '#ffd32a',
+                    backgroundColor: 'rgba(255,211,42,0.1)',
+                    borderWidth: 3,
+                    pointRadius: 0,
+                    tension: 0.3,
+                    fill: false,
+                    borderDash: [8, 4],
+                    yAxisID: 'y2',
+                    order: 98,
+                    hidden: true
+                });
+                for (let i = 0; i < 10; i++) {
+                    ds.push({
+                        label: `G${i+1}`,
+                        data: [],
+                        borderColor: `hsl(${i*36},70%,60%)`,
+                        borderWidth: 1.5,
+                        pointRadius: 0,
+                        tension: 0.3,
+                        fill: false,
+                        borderDash: [2, 3],
+                        yAxisID: 'y2',
+                        order: 97 - i,
+                        hidden: true
+                    });
+                }
+
+                chart = new Chart(ctx, {
+                    type: 'line',
+                    data: { datasets: ds },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { intersect: false, mode: 'index' },
+                        onClick: (evt, els, ch) => {
+                            if (displayMode === 'dtg' || displayMode === 'all') {
+                                const pts = ch.getElementsAtEventForMode(evt, 'nearest', { intersect: true },
+                                    true);
+                                if (pts.length > 0) {
+                                    const di = pts[0].datasetIndex;
+                                    // Проверяем, что клик был по ДТГ датасету активной кривой
+                                    if (di === activeIdx * 3 + 2) {
+                                        const c = curves[activeIdx];
+                                        if (c && c.dtgData.length > 0) {
+                                            const s = [...c.dtgData].sort((a, b) => a.t - b.t);
+                                            if (pts[0].index < s.length) {
+                                                const p = s[pts[0].index];
+                                                if (p) addPeak(p.t, p.dtg);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const u = document.getElementById('massUnit')?.value ||
+                                            'mg';
+                                        const di = ctx.datasetIndex;
+                                        if (di === PEAKS_DS)
+                                            return `Пик: ${ctx.parsed.y.toFixed(3)} | ${ctx.parsed.x}°C`;
+                                        if (di === SUM_DS)
+                                            return `Сумма: ${ctx.parsed.y.toFixed(3)} | ${ctx.parsed.x}°C`;
+                                        if (di >= COMP_START)
+                                            return `G${di-COMP_START+1}: ${ctx.parsed.y.toFixed(3)} | ${ctx.parsed.x}°C`;
+                                        if (di >= 30) return '';
+                                        const ci = Math.floor(di / 3),
+                                            ti = di % 3;
+                                        if (!curves[ci] || !curves[ci].loaded) return '';
+                                        if (ti === 0)
+                                            return `ТГ: ${ctx.parsed.y.toFixed(2)}% | ${ctx.parsed.x}°C`;
+                                        if (ti === 1)
+                                            return `Масса: ${ctx.parsed.y.toFixed(3)} ${u} | ${ctx.parsed.x}°C`;
+                                        return `ДТГ: ${ctx.parsed.y.toFixed(4)} %/мин | ${ctx.parsed.x}°C`;
+                                    }
+                                }
+                            },
+                            legend: {
+                                labels: { usePointStyle: true, boxWidth: 8, font: { size: 9 } }
+                            },
+                            zoom: {
+                                pan: { enabled: true, mode: 'xy', modifierKey: null },
+                                zoom: {
+                                    wheel: { enabled: true, speed: 0.1 },
+                                    pinch: { enabled: true },
+                                    drag: {
+                                        enabled: true,
+                                        backgroundColor: 'rgba(108,92,231,0.1)',
+                                        borderColor: '#6c5ce7',
+                                        borderWidth: 1
+                                    },
+                                    mode: 'xy'
+                                },
+                                limits: {
+                                    x: { min: 0, max: 2000 },
+                                    y: { min: -5, max: 105 },
+                                    y2: { min: -100, max: 100 }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                type: 'linear',
+                                min: 0,
+                                max: 2000,
+                                title: {
+                                    display: true,
+                                    text: 'Температура (°C)',
+                                    font: { weight: 'bold', size: 12 }
+                                },
+                                grid: { color: '#e0e0e0' }
+                            },
+                            y: {
+                                type: 'linear',
+                                position: 'left',
+                                min: 0,
+                                max: 100,
+                                title: {
+                                    display: true,
+                                    text: 'ТГ (%)',
+                                    font: { weight: 'bold', size: 11 },
+                                    color: '#0984e3'
+                                },
+                                grid: { color: '#e0e0e0' }
+                            },
+                            y1: {
+                                type: 'linear',
+                                position: 'right',
+                                title: {
+                                    display: true,
+                                    text: 'Масса',
+                                    font: { weight: 'bold', size: 10 },
+                                    color: '#e74c3c'
+                                },
+                                grid: { drawOnChartArea: false },
+                                display: false
+                            },
+                            y2: {
+                                type: 'linear',
+                                position: 'right',
+                                min: -5,
+                                max: 1,
+                                title: {
+                                    display: true,
+                                    text: 'ДТГ (%/мин)',
+                                    font: { weight: 'bold', size: 10 },
+                                    color: '#00b894'
+                                },
+                                grid: { drawOnChartArea: false },
+                                display: true
+                            }
+                        }
+                    }
+                });
+            }
+
+            function getIM(c) {
+                return (c.userInitMass !== null && !isNaN(c.userInitMass)) ? c.userInitMass : c.rawMax;
+            }
+
+            function getFM(c) {
+                return (c.userFinMass !== null && !isNaN(c.userFinMass)) ? c.userFinMass : c.rawMin;
+            }
+
+            function getLP(c) {
+                const m0 = getIM(c),
+                    mf = getFM(c);
+                return m0 === 0 ? 0 : ((m0 - mf) / m0) * 100;
+            }
+
+            function calcDTG(data, step) {
+                if (data.length < 2) return [];
+                const s = [...data].sort((a, b) => a.t - b.t),
+                    dtg = [],
+                    hs = Math.max(1, Math.floor(step / 2));
+                for (let i = 0; i < s.length; i++) {
+                    const l = Math.max(0, i - hs),
+                        r = Math.min(s.length - 1, i + hs);
+                    if (r - l < 2) continue;
+                    const dt = s[r].t - s[l].t,
+                        dm = s[r].relativePercent - s[l].relativePercent;
+                    if (dt > 0) dtg.push({ t: s[i].t, dtg: dm / dt });
+                }
+                return dtg;
+            }
+
+            function scaleCurve(idx) {
+                const c = curves[idx];
+                if (!c || c.rawData.length === 0) return;
+                const rv = c.rawData.map(p => p.raw);
+                c.rawMin = Math.min(...rv);
+                c.rawMax = Math.max(...rv);
+                const ms = getIM(c),
+                    me = getFM(c),
+                    rr = c.rawMax - c.rawMin,
+                    lp = getLP(c),
+                    te = 100 - lp;
+                const sr = [...c.rawData].sort((a, b) => a.t - b.t);
+                c.scaledData = sr.map(p => {
+                    if (rr === 0) return { t: p.t, raw: p.raw, mass: ms, relativePercent: 100 };
+                    const f = (p.raw - c.rawMin) / rr;
+                    return {
+                        t: p.t,
+                        raw: p.raw,
+                        mass: me + f * (ms - me),
+                        relativePercent: te + f * lp
+                    };
+                });
+                c.dtgData = calcDTG(c.scaledData, c.userDTGStep);
+                console.log(
+                    `Кривая ${idx}: рассчитано ${c.dtgData.length} точек ДТГ (шаг ${c.userDTGStep})`);
+                if (c.userInitMass === null) updField(idx, 'initialMass', c.rawMax, 'auto');
+                if (c.userFinMass === null) updField(idx, 'finalMass', c.rawMin, 'auto');
+                updateAllCharts();
+                updateInfo();
+                if (idx === activeIdx) updatePeakBar();
+            }
+
+            function updField(idx, fn, v, cl) {
+                isUpdCode = true;
+                const f = document.getElementById(`${fn}_${idx}`);
+                if (f) {
+                    f.value = v.toFixed(4);
+                    f.className = cl === 'auto' ? 'field-auto' : 'field-manual';
+                }
+                isUpdCode = false;
+            }
+
+            function updateAllCharts() {
+                curves.forEach((c, i) => {
+                    const tg = chart.data.datasets[i * 3],
+                        m = chart.data.datasets[i * 3 + 1],
+                        dtg = chart.data.datasets[i * 3 + 2];
+                    if (!c.loaded || c.scaledData.length === 0) {
+                        tg.data = [];
+                        m.data = [];
+                        dtg.data = [];
+                        tg.hidden = true;
+                        m.hidden = true;
+                        dtg.hidden = true;
+                        return;
+                    }
+                    const st = [...c.scaledData].sort((a, b) => a.t - b.t),
+                        sd = [...c.dtgData].sort((a, b) => a.t - b.t);
+                    tg.data = st.map(p => ({ x: p.t, y: p.relativePercent }));
+                    m.data = st.map(p => ({ x: p.t, y: p.mass }));
+                    dtg.data = sd.map(p => ({ x: p.t, y: p.dtg }));
+                });
+                const ac = curves[activeIdx];
+                if (ac && ac.loaded) {
+                    chart.options.scales.y2.min = ac.userDTGMin;
+                    chart.options.scales.y2.max = ac.userDTGMax;
+                }
+                applyMode();
+                chart.update();
+            }
+
+            function applyMode() {
+                curves.forEach((c, i) => {
+                    const tg = chart.data.datasets[i * 3],
+                        m = chart.data.datasets[i * 3 + 1],
+                        dtg = chart.data.datasets[i * 3 + 2];
+                    if (!c.loaded) {
+                        tg.hidden = m.hidden = dtg.hidden = true;
+                        return;
+                    }
+                    switch (displayMode) {
+                        case 'percent':
+                            tg.hidden = false;
+                            m.hidden = true;
+                            dtg.hidden = true;
+                            break;
+                        case 'dtg':
+                            tg.hidden = true;
+                            m.hidden = true;
+                            dtg.hidden = false;
+                            break;
+                        case 'all':
+                            tg.hidden = false;
+                            m.hidden = true;
+                            dtg.hidden = false;
+                            break;
+                    }
+                });
+                const sh = integrResult !== null && (displayMode === 'dtg' || displayMode === 'all');
+                chart.data.datasets[PEAKS_DS].hidden = !sh;
+                chart.data.datasets[SUM_DS].hidden = !sh;
+                for (let i = COMP_START; i < COMP_START + 10; i++)
+                    chart.data.datasets[i].hidden = !sh;
+                chart.options.scales.y.display = (displayMode === 'percent' || displayMode === 'all');
+                chart.options.scales.y2.display = (displayMode === 'dtg' || displayMode === 'all');
+            }
+
+            function updateInfo() {
+                const u = document.getElementById('massUnit')?.value || 'mg';
+                let h = '';
+                curves.forEach((c, i) => {
+                    if (!c.loaded) return;
+                    const m0 = getIM(c),
+                        mf = getFM(c),
+                        la = m0 - mf,
+                        lp = getLP(c),
+                        te = 100 - lp;
+                    h +=
+                        `<span class="loss-item" style="border-left:3px solid ${curveColors[i].tg};padding-left:5px">${c.name}: ${m0.toFixed(1)}→${mf.toFixed(1)} ${u} | -${la.toFixed(1)} ${u} (${lp.toFixed(1)}%) | ТГ:100%→${te.toFixed(1)}% | ДТГ:${c.dtgData.length} т.</span>`;
+                });
+                document.getElementById('infoText').innerHTML = h || 'Загрузите данные';
+            }
+
+            function addPeak(t, dtg) {
+                if (!peaks.find(p => Math.abs(p.t - t) < 3)) {
+                    peaks.push({ t, dtg, sigma: 15 });
+                    updatePeakBar();
+                }
+            }
+
+            function removePeak(t) {
+                peaks = peaks.filter(p => Math.abs(p.t - t) >= 3);
+                updatePeakBar();
+            }
+
+            function updatePeakBar() {
+                const bar = document.getElementById('integrationBar');
+                const c = curves[activeIdx];
+                if (!c || !c.loaded) { bar.style.display = 'none'; return; }
+                bar.style.display = 'flex';
+                let tags = '';
+                peaks.forEach((p) => {
+                    tags +=
+                        `<span class="peak-tag">${p.t.toFixed(0)}°C <span style="font-size:0.7em">σ=${p.sigma.toFixed(0)}</span> <span class="remove-peak" style="cursor:pointer;color:#e74c3c;font-weight:700" data-t="${p.t}">×</span></span>`;
+                });
+                document.getElementById('peakTags').innerHTML = tags ||
+                    '<span style="color:#888">нет</span>';
+                document.querySelectorAll('.remove-peak').forEach(el => {
+                    el.addEventListener('click', function() {
+                        removePeak(parseFloat(this.dataset.t));
+                    });
+                });
+                if (peaks.length === 0) {
+                    document.getElementById('integrationResult').textContent = '';
+                }
+            }
+
+            function addPeakManually() {
+                const t = prompt('Температура пика (°C):', '400');
+                if (t === null) return;
+                const T = parseFloat(t.replace(',', '.'));
+                if (isNaN(T)) { alert('Введите число'); return; }
+                const sigma = parseFloat(prompt('Ширина пика σ (°C):', '15')) || 15;
+                const c = curves[activeIdx];
+                if (!c || !c.dtgData.length) return;
+                const s = [...c.dtgData].sort((a, b) => a.t - b.t);
+                let nearest = s[0];
+                let minDiff = Math.abs(nearest.t - T);
+                for (let i = 1; i < s.length; i++) {
+                    const d = Math.abs(s[i].t - T);
+                    if (d < minDiff) { minDiff = d;
+                        nearest = s[i]; }
+                }
+                peaks.push({ t: nearest.t, dtg: nearest.dtg, sigma });
+                updatePeakBar();
+            }
+
+            function clearIntegration() {
+                peaks = [];
+                integrResult = null;
+                chart.data.datasets[PEAKS_DS].data = [];
+                chart.data.datasets[SUM_DS].data = [];
+                for (let i = COMP_START; i < COMP_START + 10; i++)
+                    chart.data.datasets[i].data = [];
+                document.getElementById('integrationResult').textContent = '';
+                applyMode();
+                chart.update();
+                updatePeakBar();
+            }
+
+            function gaussian(x, A, mu, sigma) {
+                return A * Math.exp(-((x - mu) ** 2) / (2 * sigma ** 2));
+            }
+
+            function integrateGaussian(A, sigma) {
+                return Math.abs(A) * sigma * Math.sqrt(2 * Math.PI);
+            }
+
+            function doIntegrate() {
+                const c = curves[activeIdx];
+                if (!c || c.dtgData.length === 0 || peaks.length === 0) return;
+                const sd = [...c.dtgData].sort((a, b) => a.t - b.t);
+                const ms = getIM(c),
+                    me = getFM(c),
+                    tml = ms - me;
+                const tMin = sd[0].t,
+                    tMax = sd[sd.length - 1].t,
+                    tStep = (tMax - tMin) / 500;
+                const peakPts = [],
+                    sumCurve = [],
+                    components = [];
+                peaks.forEach(() => components.push([]));
+                const sp = peaks.map(p => {
+                    const nearest = sd.reduce((prev, curr) =>
+                        Math.abs(curr.t - p.t) < Math.abs(prev.t - p.t) ? curr : prev
+                    );
+                    return { ...p, dtg: nearest.dtg, t: nearest.t };
+                });
+                for (let t = tMin; t <= tMax; t += tStep) {
+                    let sum = 0;
+                    sp.forEach((peak, i) => {
+                        const g = gaussian(t, peak.dtg, peak.t, peak.sigma);
+                        sum += g;
+                        components[i].push({ x: t, y: g });
+                    });
+                    sumCurve.push({ x: t, y: sum });
+                }
+                sp.forEach(peak => {
+                    const nearest = sd.reduce((prev, curr) =>
+                        Math.abs(curr.t - peak.t) < Math.abs(prev.t - peak.t) ? curr : prev
+                    );
+                    peakPts.push({ x: peak.t, y: nearest.dtg });
+                });
+                let totalArea = 0;
+                sp.forEach((peak) => { totalArea += integrateGaussian(peak.dtg, peak.sigma); });
+                chart.data.datasets[PEAKS_DS].data = peakPts;
+                chart.data.datasets[SUM_DS].data = sumCurve;
+                for (let i = 0; i < 10; i++) {
+                    chart.data.datasets[COMP_START + i].data = i < components.length ? components[
+                        i] : [];
+                }
+                integrResult = { totalArea, massLoss: totalArea * tml / 100, components: sp };
+                const u = document.getElementById('massUnit')?.value || 'mg';
+                document.getElementById('integrationResult').textContent =
+                    `Σ=${totalArea.toFixed(3)}% | Потеря=${(totalArea*tml/100).toFixed(3)} ${u} | Пиков:${peaks.length}`;
+                applyMode();
+                chart.update();
+            }
+
+            function loadData(idx, pts, fn) {
+                const c = curves[idx];
+                if (!c) return;
+                pts.sort((a, b) => a.t - b.t);
+                c.rawData = pts;
+                c.fileName = fn || `Кривая ${idx+1}`;
+                c.name = c.fileName.length > 20 ? c.fileName.substring(0, 17) + '...' : c.fileName;
+                c.loaded = true;
+                c.userInitMass = null;
+                c.userFinMass = null;
+                
+                // Обновляем текст таба
+                updateTabLabel(idx);
+                
+                peaks = [];
+                integrResult = null;
+                chart.data.datasets[PEAKS_DS].data = [];
+                chart.data.datasets[SUM_DS].data = [];
+                for (let i = COMP_START; i < COMP_START + 10; i++)
+                    chart.data.datasets[i].data = [];
+                scaleCurve(idx);
+                updatePanelFields(idx);
+                showStatus(`✅ ${c.name} (${pts.length} т.)`, 'success');
+            }
+
+            function updatePanelFields(idx) {
+                const c = curves[idx];
+                if (!c || !c.loaded) return;
+                isUpdCode = true;
+                const initF = document.getElementById(`initialMass_${idx}`);
+                if (initF) { initF.value = c.rawMax.toFixed(4);
+                    initF.className = 'field-auto'; }
+                const finF = document.getElementById(`finalMass_${idx}`);
+                if (finF) { finF.value = c.rawMin.toFixed(4);
+                    finF.className = 'field-auto'; }
+                const dminF = document.getElementById(`dtgMin_${idx}`);
+                if (dminF) dminF.value = c.userDTGMin;
+                const dmaxF = document.getElementById(`dtgMax_${idx}`);
+                if (dmaxF) dmaxF.value = c.userDTGMax;
+                const stepF = document.getElementById(`dtgStep_${idx}`);
+                if (stepF) stepF.value = c.userDTGStep;
+                isUpdCode = false;
+            }
+
+            function createPanel(idx) {
+                const c = curves[idx],
+                    cl = curveColors[idx];
+                return `
+                <div class="curve-panel" id="curvePanel_${idx}" style="display:${idx === activeIdx ? 'block' : 'none'}">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                        <span class="curve-color-indicator" style="background:${cl.tg}"></span>
+                        <strong id="curveName_${idx}">${c.name}</strong>
+                        <span style="font-size:0.7em;color:#888">(${c.loaded ? c.rawData.length+' т.' : 'нет'})</span>
+                        ${idx > 0 ? `<button class="remove-curve-btn" id="removeCurveBtn_${idx}">✕</button>` : ''}
+                    </div>
+                    <div class="drop-zone" id="dropZone_${idx}"><div>📂 Перетащите файл или кликните</div></div>
+                    <div class="data-input-area"><textarea id="dataTextarea_${idx}" placeholder="Или вставьте данные..."></textarea></div>
+                    <div class="controls">
+                        <div class="control-group"><label>T стлб</label><input type="number" id="tempCol_${idx}" value="3" min="1" max="20" style="width:50px"></div>
+                        <div class="control-group"><label>M стлб</label><input type="number" id="massCol_${idx}" value="4" min="1" max="20" style="width:50px"></div>
+                        <button class="file-btn" id="fileBtn_${idx}">📁</button>
+                        <button id="loadTextBtn_${idx}">🔄</button>
+                        <input type="file" id="fileInput_${idx}" accept=".csv,.tsv,.txt,.log,.dat" style="display:none">
+                    </div>
+                    <div class="settings-row">
+                        <div class="setting-group"><label>⚖️ Нач.масса</label><div class="input-with-button"><input type="number" id="initialMass_${idx}" step="any" class="field-auto"><button class="auto-detect-btn" id="autoInit_${idx}">🔄</button></div></div>
+                        <div class="setting-group"><label>🏁 Кон.масса</label><div class="input-with-button"><input type="number" id="finalMass_${idx}" step="any" class="field-auto"><button class="auto-detect-btn" id="autoFin_${idx}">🔄</button></div></div>
+                    </div>
+                    <div class="settings-row dtg-settings">
+                        <div class="setting-group"><label>📉 ДТГ мин</label><input type="number" id="dtgMin_${idx}" step="0.01" value="${c.userDTGMin}"></div>
+                        <div class="setting-group"><label>📈 ДТГ макс</label><input type="number" id="dtgMax_${idx}" step="0.01" value="${c.userDTGMax}"></div>
+                        <div class="setting-group"><label>🔢 Шаг</label><input type="number" id="dtgStep_${idx}" value="${c.userDTGStep}" min="1" max="100" style="width:55px"></div>
+                        <button class="auto-detect-btn" id="autoDTGBtn_${idx}">🔄 Авто</button>
+                    </div>
+                </div>`;
+            }
+
+            function renderAllPanels() {
+                const ct = document.getElementById('curvesContainer');
+                ct.innerHTML = '';
+                curves.forEach((_, i) => {
+                    ct.innerHTML += createPanel(i);
+                });
+                
+                // Добавляем обработчики событий для всех панелей
+                curves.forEach((_, i) => {
+                    attachPanelEvents(i);
+                });
+            }
+
+            function attachPanelEvents(idx) {
+                const dz = document.getElementById(`dropZone_${idx}`);
+                if (dz) {
+                    dz.addEventListener('dragover', e => { e.preventDefault();
+                        dz.classList.add('drag-over'); });
+                    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+                    dz.addEventListener('drop', e => {
+                        e.preventDefault();
+                        dz.classList.remove('drag-over');
+                        if (e.dataTransfer.files.length > 0) loadFile(idx, e.dataTransfer.files[0]);
+                    });
+                    dz.addEventListener('click', () => document.getElementById(`fileInput_${idx}`).click());
+                }
+                
+                const fileBtn = document.getElementById(`fileBtn_${idx}`);
+                if (fileBtn) {
+                    fileBtn.addEventListener('click', () => document.getElementById(`fileInput_${idx}`).click());
+                }
+                
+                const fileInput = document.getElementById(`fileInput_${idx}`);
+                if (fileInput) {
+                    fileInput.addEventListener('change', function() {
+                        if (this.files.length > 0) loadFile(idx, this.files[0]);
+                    });
+                }
+                
+                const loadTextBtn = document.getElementById(`loadTextBtn_${idx}`);
+                if (loadTextBtn) {
+                    loadTextBtn.addEventListener('click', () => loadFromTextarea(idx));
+                }
+                
+                const initMass = document.getElementById(`initialMass_${idx}`);
+                if (initMass) {
+                    initMass.addEventListener('change', function() { onMass(idx, 'initial', this); });
+                }
+                
+                const finMass = document.getElementById(`finalMass_${idx}`);
+                if (finMass) {
+                    finMass.addEventListener('change', function() { onMass(idx, 'final', this); });
+                }
+                
+                const autoInit = document.getElementById(`autoInit_${idx}`);
+                if (autoInit) {
+                    autoInit.addEventListener('click', () => resetMass(idx, 'initial'));
+                }
+                
+                const autoFin = document.getElementById(`autoFin_${idx}`);
+                if (autoFin) {
+                    autoFin.addEventListener('click', () => resetMass(idx, 'final'));
+                }
+                
+                const dtgMin = document.getElementById(`dtgMin_${idx}`);
+                if (dtgMin) {
+                    dtgMin.addEventListener('change', () => onDTG(idx));
+                }
+                
+                const dtgMax = document.getElementById(`dtgMax_${idx}`);
+                if (dtgMax) {
+                    dtgMax.addEventListener('change', () => onDTG(idx));
+                }
+                
+                const dtgStep = document.getElementById(`dtgStep_${idx}`);
+                if (dtgStep) {
+                    dtgStep.addEventListener('change', () => onDTGStep(idx));
+                }
+                
+                const autoDTGBtn = document.getElementById(`autoDTGBtn_${idx}`);
+                if (autoDTGBtn) {
+                    autoDTGBtn.addEventListener('click', () => autoDTG(idx));
+                }
+                
+                const removeBtn = document.getElementById(`removeCurveBtn_${idx}`);
+                if (removeBtn) {
+                    removeBtn.addEventListener('click', () => removeCurve(idx));
+                }
+            }
+
+            function renderTabs() {
+                const tabsContainer = document.getElementById('tabsContainer');
+                // Удаляем все табы кроме кнопки добавления
+                const addBtn = document.getElementById('addCurveBtn');
+                tabsContainer.innerHTML = '';
+                
+                // Создаем табы для всех кривых
+                curves.forEach((c, i) => {
+                    const tab = document.createElement('button');
+                    tab.className = 'tab-btn';
+                    tab.dataset.curve = i;
+                    tab.textContent = c.name.substring(0, 12);
+                    if (i === activeIdx) {
+                        tab.classList.add('active');
+                    }
+                    tab.addEventListener('click', (e) => {
+                        const curveIdx = parseInt(e.target.dataset.curve);
+                        switchCurve(curveIdx);
+                    });
+                    tabsContainer.appendChild(tab);
+                });
+                
+                // Добавляем кнопку "+"
+                const newAddBtn = document.createElement('button');
+                newAddBtn.className = 'tab-btn add-tab';
+                newAddBtn.id = 'addCurveBtn';
+                newAddBtn.textContent = '+';
+                newAddBtn.addEventListener('click', addCurve);
+                tabsContainer.appendChild(newAddBtn);
+            }
+
+            function updateTabLabel(idx) {
+                const tabs = document.querySelectorAll('.tab-btn[data-curve]');
+                tabs.forEach(tab => {
+                    if (parseInt(tab.dataset.curve) === idx && curves[idx]) {
+                        tab.textContent = curves[idx].name.substring(0, 12);
+                    }
+                });
+            }
+
+            function switchCurve(i) {
+                if (i >= curves.length) return;
+                
+                // Сохраняем предыдущие пики перед переключением
+                if (activeIdx !== i) {
+                    peaks = [];
+                    integrResult = null;
+                    chart.data.datasets[PEAKS_DS].data = [];
+                    chart.data.datasets[SUM_DS].data = [];
+                    for (let j = COMP_START; j < COMP_START + 10; j++)
+                        chart.data.datasets[j].data = [];
+                }
+                
+                activeIdx = i;
+                
+                // Обновляем активный таб
+                document.querySelectorAll('.tab-btn[data-curve]').forEach(b => {
+                    b.classList.toggle('active', parseInt(b.dataset.curve) === i);
+                });
+                
+                // Показываем/скрываем панели
+                document.querySelectorAll('.curve-panel').forEach(p => {
+                    p.style.display = 'none';
+                });
+                const activePanel = document.getElementById(`curvePanel_${i}`);
+                if (activePanel) {
+                    activePanel.style.display = 'block';
+                }
+                
+                updatePeakBar();
+                updateAllCharts();
+            }
+
+            function addCurve() {
+                if (curves.length >= 10) { 
+                    alert('Максимум 10 кривых'); 
+                    return; 
+                }
+                
+                const newIdx = curves.length;
+                curves.push(createCurve(newIdx));
+                
+                // Перерисовываем табы и панели
+                renderTabs();
+                renderAllPanels();
+                
+                // Переключаемся на новую кривую
+                switchCurve(newIdx);
+            }
+
+            function removeCurve(i) {
+                if (curves.length <= 1) { 
+                    alert('Минимум 1 кривая'); 
+                    return; 
+                }
+                
+                // Удаляем кривую
+                curves.splice(i, 1);
+                
+                // Обновляем индексы и имена
+                curves.forEach((c, j) => {
+                    c.index = j;
+                    if (!c.fileName) c.name = `Кривая ${j+1}`;
+                });
+                
+                // Очищаем датасеты для удаленных кривых
+                for (let idx = curves.length; idx < 10; idx++) {
+                    chart.data.datasets[idx * 3].data = [];
+                    chart.data.datasets[idx * 3 + 1].data = [];
+                    chart.data.datasets[idx * 3 + 2].data = [];
+                }
+                
+                // Обновляем активный индекс
+                activeIdx = Math.min(activeIdx, curves.length - 1);
+                
+                // Перерисовываем интерфейс
+                renderTabs();
+                renderAllPanels();
+                switchCurve(activeIdx);
+            }
+
+            function onMass(idx, type, field) {
+                if (isUpdCode) return;
+                const c = curves[idx];
+                if (!c) return;
+                const v = parseFloat(field.value.replace(',', '.'));
+                if (type === 'initial') {
+                    if (!isNaN(v) && v > 0) { 
+                        c.userInitMass = v;
+                        field.className = 'field-manual'; 
+                    } else { 
+                        c.userInitMass = null;
+                        field.className = 'field-auto'; 
+                        if (c.loaded) field.value = c.rawMax.toFixed(4); 
+                    }
+                } else {
+                    if (!isNaN(v) && v >= 0) { 
+                        c.userFinMass = v;
+                        field.className = 'field-manual'; 
+                    } else { 
+                        c.userFinMass = null;
+                        field.className = 'field-auto'; 
+                        if (c.loaded) field.value = c.rawMin.toFixed(4); 
+                    }
+                }
+                scaleCurve(idx);
+            }
+
+            function resetMass(idx, type) {
+                const c = curves[idx];
+                if (!c || !c.loaded) return;
+                if (type === 'initial') { 
+                    c.userInitMass = null;
+                    updField(idx, 'initialMass', c.rawMax, 'auto'); 
+                } else { 
+                    c.userFinMass = null;
+                    updField(idx, 'finalMass', c.rawMin, 'auto'); 
+                }
+                scaleCurve(idx);
+            }
+
+            function onDTG(idx) {
+                const c = curves[idx];
+                if (!c) return;
+                const minF = document.getElementById(`dtgMin_${idx}`),
+                    maxF = document.getElementById(`dtgMax_${idx}`);
+                if (minF) { 
+                    const v = parseFloat(minF.value.replace(',', '.')); 
+                    if (!isNaN(v)) c.userDTGMin = v; 
+                }
+                if (maxF) { 
+                    const v = parseFloat(maxF.value.replace(',', '.')); 
+                    if (!isNaN(v)) c.userDTGMax = v; 
+                }
+                updateAllCharts();
+            }
+
+            function onDTGStep(idx) {
+                const s = parseInt(document.getElementById(`dtgStep_${idx}`)?.value);
+                if (!isNaN(s) && s >= 1) { 
+                    curves[idx].userDTGStep = s;
+                    scaleCurve(idx); 
+                }
+            }
+
+            function autoDTG(idx) {
+                const c = curves[idx];
+                if (!c || c.dtgData.length === 0) return;
+                const dv = c.dtgData.map(p => p.dtg);
+                c.userDTGMin = Math.floor(Math.min(...dv) * 100) / 100 - 0.1;
+                c.userDTGMax = Math.ceil(Math.max(...dv) * 100) / 100 + 0.1;
+                isUpdCode = true;
+                const minF = document.getElementById(`dtgMin_${idx}`),
+                    maxF = document.getElementById(`dtgMax_${idx}`);
+                if (minF) minF.value = c.userDTGMin.toFixed(2);
+                if (maxF) maxF.value = c.userDTGMax.toFixed(2);
+                isUpdCode = false;
+                updateAllCharts();
+            }
+
+            function parseLog(line, tc, mc) {
+                const cl = line.replace(/"/g, ''),
+                    p = cl.split(/\t+/),
+                    ap = p.length > 1 ? p : cl.split(/\s{2,}/);
+                if (ap.length < Math.max(tc, mc)) return null;
+                const t = parseFloat((ap[tc - 1] || '').replace(',', '.').trim()),
+                    r = parseFloat((ap[mc - 1] || '').replace(',', '.').trim());
+                return (isNaN(t) || isNaN(r)) ? null : { t, raw: r };
+            }
+
+            function parseSimple(line) {
+                if (/^[#\/*;]|температура|temperature|масса|mass/i.test(line.trim())) return null;
+                const p = line.split(/[,;\t\s]+/).filter(x => x.trim() !== '');
+                if (p.length < 2) return null;
+                const t = parseFloat(p[0].replace(',', '.')),
+                    r = parseFloat(p[1].replace(',', '.'));
+                return (isNaN(t) || isNaN(r)) ? null : { t, raw: r };
+            }
+
+            function parseText(text, format, tc, mc) {
+                const pts = [];
+                text.split(/\r?\n/).filter(l => l.trim() !== '').forEach(line => {
+                    const p = format === 'log' ? parseLog(line, tc, mc) : parseSimple(line);
+                    if (p && p.t >= -273 && !isNaN(p.raw)) pts.push(p);
+                });
+                return pts;
+            }
+
+            function loadFile(idx, file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const tc = parseInt(document.getElementById(`tempCol_${idx}`)?.value) || 3;
+                    const mc = parseInt(document.getElementById(`massCol_${idx}`)?.value) || 4;
+                    const pts = parseText(e.target.result, currentFormat, tc, mc);
+                    if (pts.length === 0) { 
+                        showStatus('Ошибка: нет данных в файле', 'error'); 
+                        return; 
+                    }
+                    loadData(idx, pts, file.name);
+                };
+                reader.onerror = function() { 
+                    showStatus('Ошибка чтения файла', 'error'); 
+                };
+                reader.readAsText(file);
+            }
+
+            function loadFromTextarea(idx) {
+                const text = document.getElementById(`dataTextarea_${idx}`)?.value.trim();
+                if (!text) { 
+                    alert('Введите данные в текстовое поле'); 
+                    return; 
+                }
+                const tc = parseInt(document.getElementById(`tempCol_${idx}`)?.value) || 3;
+                const mc = parseInt(document.getElementById(`massCol_${idx}`)?.value) || 4;
+                const pts = parseText(text, currentFormat, tc, mc);
+                if (pts.length === 0) { 
+                    showStatus('Ошибка: не удалось распознать данные', 'error'); 
+                    return; 
+                }
+                loadData(idx, pts, 'ручной ввод');
+            }
+
+            function showStatus(msg, type) {
+                const el = document.getElementById('fileStatus');
+                el.textContent = msg;
+                el.className = 'file-status show' + (type === 'error' ? ' error' : '');
+                setTimeout(() => el.classList.remove('show'), 3000);
+            }
+
+            function exportPNG() {
+                const u = document.getElementById('tgaChart').toDataURL('image/png');
+                exportedImgURL = u;
+                document.getElementById('exportedImage').src = u;
+                document.getElementById('imageModal').classList.add('show');
+            }
+
+            function downloadPNG() {
+                if (!exportedImgURL) return;
+                const a = document.createElement('a');
+                a.href = exportedImgURL;
+                a.download = `TGA_${new Date().toISOString().slice(0,10)}.png`;
+                a.click();
+            }
+
+            function downloadCSV() {
+                let csv = 'T(°C)';
+                curves.forEach((c, i) => {
+                    if (c.loaded) csv += `,TG${i+1}_raw,TG${i+1}_%,TG${i+1}_mass,DTG${i+1}`;
+                });
+                csv += '\n';
+                const at = new Set();
+                curves.forEach(c => {
+                    if (c.loaded) c.scaledData.forEach(p => at.add(p.t.toFixed(1)));
+                });
+                [...at].map(Number).sort((a, b) => a - b).forEach(t => {
+                    csv += t.toFixed(1);
+                    curves.forEach(c => {
+                        if (!c.loaded) return;
+                        const pt = c.scaledData.find(p => Math.abs(p.t - t) < 0.05),
+                            dp = c.dtgData.find(p => Math.abs(p.t - t) < 0.05);
+                        csv += pt ?
+                            `,${pt.raw.toFixed(4)},${pt.relativePercent.toFixed(2)},${pt.mass.toFixed(4)},${dp ? dp.dtg.toFixed(4) : ''}` :
+                            ',,,,';
+                    });
+                    csv += '\n';
+                });
+                const b = new Blob([csv], { type: 'text/csv' }),
+                    a = document.createElement('a');
+                a.href = URL.createObjectURL(b);
+                a.download = `TGA_${new Date().toISOString().slice(0,10)}.csv`;
+                a.click();
+            }
+
+            // Инициализация
+            document.addEventListener('DOMContentLoaded', () => {
+                initChart();
+                
+                // Создаем первую кривую
+                curves.push(createCurve(0));
+                
+                // Отрисовываем интерфейс
+                renderTabs();
+                renderAllPanels();
+                
+                // Устанавливаем активную кривую
+                switchCurve(0);
+
+                // Обработчики для глобальных элементов
+                document.querySelectorAll('.format-btn').forEach(b =>
+                    b.addEventListener('click', () => {
+                        currentFormat = b.dataset.format;
+                        document.querySelectorAll('.format-btn').forEach(x => x.classList
+                            .toggle('active', x.dataset.format === currentFormat));
+                    })
+                );
+
+                document.querySelectorAll('.mode-btn').forEach(b =>
+                    b.addEventListener('click', () => {
+                        displayMode = b.dataset.mode;
+                        document.querySelectorAll('.mode-btn').forEach(x => x.classList
+                            .toggle('active', x.dataset.mode === displayMode));
+                        applyMode();
+                        chart.update();
+                    })
+                );
+
+                document.getElementById('resetZoomBtn').addEventListener('click', () => chart.resetZoom());
+                document.getElementById('downloadBtn').addEventListener('click', downloadCSV);
+                document.getElementById('exportPNGBtn').addEventListener('click', exportPNG);
+                document.getElementById('downloadImageBtn').addEventListener('click', downloadPNG);
+                document.getElementById('addPeakManuallyBtn').addEventListener('click', addPeakManually);
+                document.getElementById('doIntegrateBtn').addEventListener('click', doIntegrate);
+                document.getElementById('clearIntegrationBtn').addEventListener('click', clearIntegration);
+                document.getElementById('massUnit').addEventListener('change', updateAllCharts);
+                document.getElementById('tgaChart').addEventListener('dblclick', () => chart.resetZoom());
+            });
+        })();
+    </script>
+</body>
+</html>
